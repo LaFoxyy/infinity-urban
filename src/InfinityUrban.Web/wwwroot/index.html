@@ -47,6 +47,12 @@
         <button type="submit" class="primary">Enviar link de redefinição</button>
         <button type="button" class="text-button back" id="back-to-login">Voltar para o login</button>
       </form>
+      <form id="password-reset-form" hidden>
+        <div class="field"><label for="reset-password">Nova senha</label><input type="password" id="reset-password" autocomplete="new-password" minlength="8" maxlength="4096" required></div>
+        <div class="field"><label for="reset-confirm">Confirme a nova senha</label><input type="password" id="reset-confirm" autocomplete="new-password" minlength="8" maxlength="4096" required></div>
+        <button type="submit" class="primary">Salvar nova senha</button>
+        <button type="button" class="text-button back" id="reset-new-link">Solicitar outro link</button>
+      </form>
       <p id="feedback" class="feedback" role="alert" hidden></p>
     </section>
     <section class="auth-card session-card" id="session-card" aria-labelledby="session-title" hidden>

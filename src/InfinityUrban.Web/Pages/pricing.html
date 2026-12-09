@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="dark">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b1017"><meta name="description" content="Infinity Urban — Gestão de contas e permissões.">
+  <title>Precificação — Infinity Urban</title>
+  <link rel="icon" type="image/png" href="/assets/urban-infinity-icon-dark.png">
+  <link rel="stylesheet" href="/management.css"><link rel="stylesheet" href="/accommodations.css"><link rel="stylesheet" href="/pricing.css"><script type="module" src="/pricing.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Ir para o conteúdo</a>
+  <button class="sidebar-backdrop" id="sidebar-backdrop" aria-label="Fechar navegação" hidden></button>
+  <aside class="sidebar" id="sidebar" aria-label="Navegação principal">
+    <a class="brand" href="/acomodacoes" aria-label="Infinity Urban"><img id="brand-icon" src="/assets/urban-infinity-icon-dark.png" width="36" height="36" alt=""><span><strong>Infinity Urban</strong><small>GESTÃO DE PROPRIEDADES</small></span></a>
+    <nav aria-label="Seções do portal"></nav>
+  </aside>
+  <div class="main-shell">
+    <header class="topbar">
+      <div class="topbar-left"><button class="icon-button" id="toggle-sidebar" aria-label="Recolher navegação" aria-controls="sidebar" aria-expanded="true" data-icon="panel"></button><button class="updated-at" id="refresh" title="Atualizar lista de contas">Última atualização: <strong id="updated-at">—</strong></button></div>
+      <div class="topbar-right">
+        <label class="language"><span data-icon="languages"></span><span class="sr-only">Idioma</span><select aria-label="Idioma" id="language"><option value="pt-BR">BR Português</option><option value="en">EN English</option><option value="es">ES Español</option></select></label>
+        <button class="icon-button" id="theme-toggle" aria-label="Ativar tema claro" data-icon="sun"></button>
+        <button class="icon-button" id="notifications-toggle" aria-label="Notificações" aria-expanded="false" data-icon="bell"></button>
+        <div class="account-menu"><button class="account" id="account-toggle" aria-expanded="false"><span class="avatar" id="avatar">U</span><span class="account-details"><strong id="account-name">Carregando…</strong><small id="account-role">—</small></span></button><div class="popover" id="account-popover" hidden><p id="account-email"></p><button id="logout" data-icon="logout"><span>Sair da conta</span></button></div></div>
+        <div class="popover notifications" id="notifications-popover" hidden><strong>Notificações</strong><p>O centro de notificações estará disponível em uma próxima etapa.</p></div>
+      </div>
+    </header>
+
+<main id="main-content" class="pricing-page" tabindex="-1">
+<div class="accommodation-heading"><div class="page-heading"><h1>Precificação</h1><p>Vincule os apartamentos ao PriceLabs e confira as tarifas por canal</p></div><span class="pricing-badge">Modo de validação</span></div>
+<div class="pricing-notice" role="status"><strong>Os preços atuais estão preservados.</strong><p>Vínculos, regras e margens são rascunhos locais. Nada nesta tela publica preços, altera anúncios ou ativa a sincronização.</p></div>
+<p id="pricing-error" class="dialog-error" role="alert" hidden></p><p id="pricing-message" role="status" hidden></p>
+<div id="pricing-content" hidden>
+<section class="pricing-panel"><div class="pricing-section-heading"><div><h2>Conexão PriceLabs</h2><p id="pricing-connection"></p></div><button id="load-pricelabs" type="button" class="outline-button">Consultar anúncios</button></div><p class="form-help">A criação automática no PriceLabs aguarda a liberação da integração para PMS. O login no site não habilita essa integração.</p><p id="pricing-listings-error" class="dialog-error" role="alert" hidden></p></section>
+<section class="pricing-panel"><h2>Apartamentos e vínculos</h2><label class="pricing-search">Buscar apartamento<input id="pricing-search" type="search" placeholder="Nome do apartamento ou prédio…"></label><div class="pricing-scroll"><table><thead><tr><th>Apartamento</th><th>Prédio</th><th>PriceLabs</th><th>Situação</th><th>Ações</th></tr></thead><tbody id="pricing-rooms"></tbody></table></div></section>
+<div class="pricing-columns">
+<section class="pricing-panel"><h2>Vínculo para validação</h2><form id="pricing-link-form" class="pricing-form"><label>Apartamento<select id="pricing-room" required></select></label><label>Anúncio existente no PriceLabs<select id="pricing-listing" required><option value="">Consulte os anúncios primeiro</option></select></label><p id="pricing-listing-info" class="form-help"></p><label>Plano tarifário na Channex<select id="pricing-rate" required></select></label><label class="pricing-check"><input id="pricing-confirm" type="checkbox" required>Conferi o anúncio, o apartamento e o plano tarifário</label><button id="pricing-link-save" class="primary-button" type="submit">Salvar vínculo em rascunho</button></form><button id="pricing-request-create" class="outline-button" type="button">Solicitar criação no PriceLabs</button><p class="form-help">A solicitação fica pendente no PMS. Nenhum apartamento é criado no PriceLabs nesta etapa.</p></section>
+<section class="pricing-panel"><h2>Margens por canal</h2><p>Aplicadas somente à tarifa de acomodação. Taxas e adicionais ficam fora deste cálculo.</p><form id="pricing-markup-form" class="pricing-form"><label>Airbnb (%)<input id="pricing-airbnb" type="number" min="0" max="100" step="0.01" required></label><label>Booking.com (%)<input id="pricing-booking" type="number" min="0" max="100" step="0.01" required></label><button class="primary-button" type="submit">Salvar margens em rascunho</button></form><p class="form-help">As margens atuais da Guesty precisam ser conferidas antes da migração, para não serem aplicadas duas vezes.</p></section>
+<section class="pricing-panel"><h2>Regras comerciais em rascunho</h2><p>As regras existentes no PriceLabs são preservadas. Este formulário prepara alterações para validação.</p><form id="pricing-rules-form" class="pricing-form"><label>Preço mínimo<input id="pricing-min" type="number" min="0.01" step="0.01" required></label><label>Preço base<input id="pricing-base" type="number" min="0.01" step="0.01" required></label><label>Preço máximo (opcional)<input id="pricing-max" type="number" min="0.01" step="0.01"></label><label>Estadia mínima (opcional)<input id="pricing-min-stay" type="number" min="1" max="730" step="1"></label><button id="pricing-rules-save" class="primary-button" type="submit">Salvar regras em rascunho</button></form><p class="form-help">Descontos, taxas e regras por duração de estadia exigem conferência específica. Não são convertidos silenciosamente em uma diária.</p></section>
+<section class="pricing-panel"><h2>Consultar prévia de preços</h2><p>Consulte até 90 dias do apartamento selecionado. Os valores vêm do PriceLabs; as regras em rascunho não são aplicadas.</p><form id="pricing-preview-form" class="pricing-form"><label>De<input id="pricing-from" type="date" required></label><label>Até<input id="pricing-to" type="date" required></label><button id="pricing-preview-button" class="outline-button" type="submit">Consultar prévia</button></form><p class="form-help">Reservas e bloqueios de disponibilidade continuam sob controle do PMS.</p></section>
+</div>
+<section id="pricing-preview" class="pricing-panel" hidden><h2>Prévia por canal</h2><p id="pricing-preview-updated"></p><div id="pricing-preview-warnings" class="pricing-notice"></div><div class="pricing-scroll"><table><thead><tr><th>Data</th><th>Origem PriceLabs</th><th>Airbnb</th><th>Booking.com</th><th>Mínimo de noites</th><th>Entrada</th><th>Saída</th><th>Regras adicionais</th></tr></thead><tbody id="pricing-preview-rows"></tbody></table></div></section>
+<section class="pricing-panel"><h2>Histórico e retorno local</h2><p>Restaure vínculos, margens e regras de um ponto anterior. Isso não altera configurações externas nem desfaz preços enviados por outros sistemas.</p><label class="pricing-search">Ponto de retorno<select id="pricing-snapshot"><option value="">Nenhuma alteração local</option></select></label><button id="pricing-restore" type="button" class="outline-button">Restaurar rascunhos</button></section>
+</div></main></div></body></html>

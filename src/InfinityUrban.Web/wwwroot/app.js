@@ -1,31 +1,37 @@
 import {initLanguage} from './i18n.js';
+import {recoveryLink} from './recovery-link.js';
+let recoveryInput=recoveryLink(location);
+if(location.hash||recoveryInput)history.replaceState(null,'',location.pathname);
 initLanguage();
 const $ = (id) => document.getElementById(id);
 let csrfToken;
 let mode = 'login';
 let busy = false;
 
-function feedback(message) {
+function feedback(message,success=false) {
   $('feedback').textContent = message;
   $('feedback').hidden = !message;
+  $('feedback').dataset.tone=success?'success':'error';
+  $('feedback').setAttribute('role',success?'status':'alert');
 }
 
 function setMode(next, focus = true) {
   if (busy) return;
   mode = next;
   feedback('');
-  $('tabs').hidden = next === 'recovery';
+  $('tabs').hidden = next === 'recovery'||next==='reset';
   $('panel-login').hidden = next !== 'login';
   $('panel-signup').hidden = next !== 'signup';
   $('recovery-form').hidden = next !== 'recovery';
-  $('description').textContent = next === 'recovery' ? 'Informe seu e-mail para redefinir a senha' : 'Acesse sua conta ou solicite cadastro';
+  $('password-reset-form').hidden=next!=='reset';
+  $('description').textContent = next==='reset'?'Defina sua nova senha':next === 'recovery' ? 'Informe seu e-mail para redefinir a senha' : 'Acesse sua conta ou solicite cadastro';
   for (const value of ['login', 'signup']) {
     $(`tab-${value}`).setAttribute('aria-selected', String(next === value));
     $(`tab-${value}`).tabIndex = next === value ? 0 : -1;
   }
   if (next !== 'login') $('login-password').value = '';
   if (next !== 'signup') $('signup-password').value = '';
-  if (focus) $(next === 'signup' ? 'signup-name' : `${next}-email`).focus();
+  if (focus) $(next==='reset'?'reset-password':next === 'signup' ? 'signup-name' : `${next}-email`).focus();
 }
 
 async function initializeForm() {
@@ -120,7 +126,24 @@ $('signup-form').addEventListener('submit',async event=>{
   }catch(error){feedback(error instanceof TypeError||error.name==='TimeoutError'?'Verifique sua conexão e tente novamente.':error.message);}
   finally{busy=false;button.disabled=false;button.textContent='Criar conta';}
 });
-$('recovery-form').addEventListener('submit',event=>{event.preventDefault();feedback('Para recuperar sua senha, contate a administração.');});
+$('recovery-form').addEventListener('submit',async event=>{
+  event.preventDefault();if(busy)return;busy=true;feedback('');
+  const button=event.currentTarget.querySelector('[type=submit]');button.disabled=true;button.textContent='Enviando link…';
+  try{const result=await api('/api/auth/recovery',{email:$('recovery-email').value.trim()});feedback(result.message,true);}
+  catch(error){feedback(error instanceof TypeError||error.name==='TimeoutError'?'Verifique sua conexão e tente novamente.':error.message);}
+  finally{busy=false;button.disabled=false;button.textContent='Enviar link de redefinição';}
+});
+$('password-reset-form').addEventListener('submit',async event=>{
+  event.preventDefault();if(busy)return;
+  if($('reset-password').value!==$('reset-confirm').value){feedback('As senhas não coincidem.');return;}
+  busy=true;feedback('');const button=event.currentTarget.querySelector('[type=submit]');button.disabled=true;button.textContent='Salvando senha…';
+  try{
+    const result=await api('/api/auth/recovery/password',{password:$('reset-password').value,confirmPassword:$('reset-confirm').value});
+    csrfToken=undefined;busy=false;setMode('login',false);feedback(result.message,true);
+  }catch(error){feedback(error instanceof TypeError||error.name==='TimeoutError'?'Verifique sua conexão e tente novamente.':error.message);}
+  finally{busy=false;button.disabled=false;button.textContent='Salvar nova senha';$('reset-password').value='';$('reset-confirm').value='';}
+});
+$('reset-new-link').addEventListener('click',()=>setMode('recovery'));
 
 $('logout').addEventListener('click', async () => {
   $('logout').disabled = true;
@@ -137,5 +160,15 @@ $('logout').addEventListener('click', async () => {
   } finally { $('logout').disabled = false; }
 });
 
-initializeForm().then(showSession).catch((error) => feedback(error.message));
-window.addEventListener('pageshow', (event) => { if (event.persisted) showSession().catch(() => location.reload()); });
+async function initializeAuth(){
+  if(recoveryInput){
+    $('auth-card').hidden=false;$('session-card').hidden=true;setMode('recovery',false);
+    try{
+      await initializeForm();
+      if(recoveryInput.invalid)throw new Error('O link de recuperação é inválido ou expirou. Solicite um novo link.');
+      await api('/api/auth/recovery/session',recoveryInput);setMode('reset');
+    }finally{recoveryInput=null;}
+  }else{await initializeForm();await showSession();}
+}
+initializeAuth().catch(error=>feedback(error.message));
+window.addEventListener('pageshow', (event) => { if (event.persisted&&mode!=='reset'&&mode!=='recovery') showSession().catch(() => location.reload()); });

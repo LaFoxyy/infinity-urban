@@ -1,4 +1,10 @@
+import {pricingEnglish} from './pricing-translations.js';
+import {pmsEnglish} from './pms-translations.js';
+import {recoveryEnglish} from './recovery-translations.js';
 export const english = {
+  ...pricingEnglish,
+  ...pmsEnglish,
+  ...recoveryEnglish,
   "Acomodações": "Accommodations",
   "Reservas": "Reservations",
   "Proprietários": "Owners",

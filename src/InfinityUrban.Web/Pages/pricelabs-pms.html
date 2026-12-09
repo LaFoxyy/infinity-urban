@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="dark">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b1017"><meta name="description" content="Infinity Urban — Gestão de contas e permissões.">
+  <title>Integração PriceLabs — Infinity Urban</title>
+  <link rel="icon" type="image/png" href="/assets/urban-infinity-icon-dark.png">
+  <link rel="stylesheet" href="/management.css"><link rel="stylesheet" href="/accommodations.css"><link rel="stylesheet" href="/pricing.css"><script type="module" src="/pricelabs-pms.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Ir para o conteúdo</a>
+  <button class="sidebar-backdrop" id="sidebar-backdrop" aria-label="Fechar navegação" hidden></button>
+  <aside class="sidebar" id="sidebar" aria-label="Navegação principal">
+    <a class="brand" href="/acomodacoes" aria-label="Infinity Urban"><img id="brand-icon" src="/assets/urban-infinity-icon-dark.png" width="36" height="36" alt=""><span><strong>Infinity Urban</strong><small>GESTÃO DE PROPRIEDADES</small></span></a>
+    <nav aria-label="Seções do portal"></nav>
+  </aside>
+  <div class="main-shell">
+    <header class="topbar">
+      <div class="topbar-left"><button class="icon-button" id="toggle-sidebar" aria-label="Recolher navegação" aria-controls="sidebar" aria-expanded="true" data-icon="panel"></button><button class="updated-at" id="refresh" title="Atualizar lista de contas">Última atualização: <strong id="updated-at">—</strong></button></div>
+      <div class="topbar-right">
+        <label class="language"><span data-icon="languages"></span><span class="sr-only">Idioma</span><select aria-label="Idioma" id="language"><option value="pt-BR">BR Português</option><option value="en">EN English</option><option value="es">ES Español</option></select></label>
+        <button class="icon-button" id="theme-toggle" aria-label="Ativar tema claro" data-icon="sun"></button>
+        <button class="icon-button" id="notifications-toggle" aria-label="Notificações" aria-expanded="false" data-icon="bell"></button>
+        <div class="account-menu"><button class="account" id="account-toggle" aria-expanded="false"><span class="avatar" id="avatar">U</span><span class="account-details"><strong id="account-name">Carregando…</strong><small id="account-role">—</small></span></button><div class="popover" id="account-popover" hidden><p id="account-email"></p><button id="logout" data-icon="logout"><span>Sair da conta</span></button></div></div>
+        <div class="popover notifications" id="notifications-popover" hidden><strong>Notificações</strong><p>O centro de notificações estará disponível em uma próxima etapa.</p></div>
+      </div>
+    </header>
+
+<main id="main-content" class="pricing-page" tabindex="-1">
+<div class="accommodation-heading"><div class="page-heading"><h1>Integração PriceLabs</h1><p>Área administrativa temporária para configurar a conexão do nosso PMS</p></div><span class="pricing-badge">Preços desativados</span></div>
+<div class="pricing-notice"><strong>Os anúncios e preços atuais serão preservados.</strong><p>Esta etapa configura a comunicação. Não cadastra apartamentos, não migra anúncios da Guesty e não publica tarifas.</p></div>
+<p id="pms-error" role="alert" class="dialog-error" hidden></p><p id="pms-message" role="status" hidden></p>
+<div id="pms-content" hidden>
+<div class="pricing-columns">
+<section class="pricing-panel"><h2>Credenciais da integração PMS</h2><p>Use o nome e o token enviados pela equipe de Integrações do PriceLabs. Esta conexão é independente da API de usuário.</p><form id="pms-connection-form" class="pricing-form"><label>Nome da integração<input id="pms-name" value="infinity_urban" readonly></label><label>Token da integração<input id="pms-token" type="password" autocomplete="new-password" maxlength="512" placeholder="Preencha para cadastrar ou substituir o token"></label><p id="pms-credentials-status" class="form-help"></p><label>Endereço público<select id="pms-origin"><option value="https://app.urbaninfinity.com.br">https://app.urbaninfinity.com.br</option><option value="https://infinityboard.urbaninfinity.com.br">https://infinityboard.urbaninfinity.com.br</option></select></label><label class="pricing-check"><input id="pms-enabled" type="checkbox">Habilitar consultas e recebimento autenticado</label><button type="submit" class="primary-button">Salvar conexão no PMS</button></form><p class="form-help">O token é protegido no servidor e não volta para o navegador. Deixe o campo vazio para manter a credencial atual.</p></section>
+<section class="pricing-panel"><h2>Endereços de recebimento</h2><div id="pms-urls" class="pms-urls"></div><p class="form-help">O PriceLabs verifica cada endereço antes de salvar. As URLs precisam estar publicadas em HTTPS no endereço selecionado.</p><p>Mensagens de preços e pedidos de calendário ficam pendentes para conferência. Ainda não são processados na operação.</p></section>
+</div>
+<section class="pricing-panel"><div class="pricing-section-heading"><h2>Configuração no PriceLabs</h2><button id="pms-inspect" type="button" class="outline-button">Consultar configuração remota</button></div><p id="pms-registration-state"></p><div id="pms-remote" hidden><div class="pricing-scroll"><table><thead><tr><th>Endereço</th><th>Configuração atual</th></tr></thead><tbody id="pms-remote-rows"></tbody></table></div><p id="pms-remote-features"></p></div><form id="pms-register-form" class="pricing-form"><label class="pricing-check"><input id="pms-confirm-register" type="checkbox">Confirmo o cadastro destas três URLs no PriceLabs, mantendo as funcionalidades avançadas desativadas</label><button id="pms-register" type="submit" class="primary-button">Cadastrar URLs no PriceLabs</button></form><p id="pms-register-help" class="form-help"></p><p class="form-help">O token não será regenerado. URLs diferentes ou funcionalidades já ativas não serão substituídas por esta tela.</p></section>
+<section class="pricing-panel"><h2>Últimos recebimentos</h2><p>O histórico distingue testes de URL, notificações recebidas e mensagens pendentes. Não significa que preços foram aplicados.</p><div class="pricing-scroll"><table><thead><tr><th>Recebido em</th><th>Tipo</th><th>Situação</th><th>Apartamento</th><th>Dias</th></tr></thead><tbody id="pms-receipts"></tbody></table></div></section>
+</div></main></div></body></html>

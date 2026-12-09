@@ -75,6 +75,56 @@ public sealed class SupabaseAuth(HttpClient http, IConfiguration configuration)
         return Guid.TryParse(user?.Id, out _) ? user : null;
     }
 
+    public async Task RequestPasswordRecovery(string email,CancellationToken ct)
+    {
+        var redirect=configuration["Supabase:RecoveryRedirectUrl"]??"https://app.urbaninfinity.com.br/login";
+        if(!Uri.TryCreate(redirect,UriKind.Absolute,out var target)||target.UserInfo.Length>0||target.Query.Length>0||target.Fragment.Length>0||target.AbsolutePath!="/login"||
+            !(target.Scheme=="https"&&target.Host is "app.urbaninfinity.com.br" or "infinityboard.urbaninfinity.com.br"||target.Scheme=="http"&&target.IsLoopback))
+            throw new PortalError(503,"O endereço de retorno da recuperação não está configurado corretamente.");
+        // Use the configured email template and implicit recovery flow. No client-supplied redirects.
+        using var response=await Send(HttpMethod.Post,"recover?redirect_to="+Uri.EscapeDataString(redirect),new{email},null,ct);
+        if(response.IsSuccessStatusCode)return;
+        if((int)response.StatusCode==429)throw new PortalError(429,"Aguarde alguns minutos antes de solicitar outro link de recuperação.");
+        var code=await AuthErrorCode(response,ct);
+        if(code is "user_not_found" or "email_not_found")return;
+        throw new PortalError(503,"Não foi possível enviar o link de recuperação. Tente novamente mais tarde.");
+    }
+
+    public async Task<string> VerifyRecoveryHash(string tokenHash,CancellationToken ct)
+    {
+        using var response=await Send(HttpMethod.Post,"verify",new{token_hash=tokenHash,type="recovery"},null,ct);
+        if(!response.IsSuccessStatusCode)throw new PortalError(400,"O link de recuperação é inválido ou expirou. Solicite um novo link.");
+        var session=await response.Content.ReadFromJsonAsync<AuthSession>(ct);
+        return session?.AccessToken is {Length:>0} token?token:throw new PortalError(400,"O link de recuperação é inválido ou expirou. Solicite um novo link.");
+    }
+
+    public async Task UpdateRecoveredPassword(string token,string userId,string password,CancellationToken ct)
+    {
+        using var response=await Send(HttpMethod.Put,"user",new{password},token,ct);
+        if(response.StatusCode is System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.Forbidden)throw new PortalError(400,"O link de recuperação é inválido ou expirou. Solicite um novo link.");
+        if(!response.IsSuccessStatusCode)
+        {
+            var code=await AuthErrorCode(response,ct);
+            if(code=="weak_password")throw new PortalError(400,"A senha não atende aos requisitos. Use uma senha mais longa, com letras, números e símbolos.");
+            if(code=="same_password")throw new PortalError(400,"Escolha uma senha diferente da senha atual.");
+            if(code is "reauthentication_needed" or "reauthentication_not_valid")throw new PortalError(400,"Solicite um novo link de recuperação para confirmar a alteração da senha.");
+            throw new PortalError(503,"Não foi possível confirmar a alteração. Tente entrar com a nova senha antes de repetir.");
+        }
+        var user=await response.Content.ReadFromJsonAsync<AuthUser>(ct);
+        if(user?.Id!=userId)throw new PortalError(503,"Não foi possível confirmar a alteração. Tente entrar com a nova senha antes de repetir.");
+    }
+
+    public async Task RevokeRecoverySession(string token,CancellationToken ct)
+    {
+        using var response=await Send(HttpMethod.Post,"logout?scope=global",null,token,ct);
+        if(response.StatusCode!=System.Net.HttpStatusCode.Unauthorized)response.EnsureSuccessStatusCode();
+    }
+    private static async Task<string?> AuthErrorCode(HttpResponseMessage response,CancellationToken ct)
+    {
+        try{using var json=await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(ct),cancellationToken:ct);return json.RootElement.ValueKind==JsonValueKind.Object&&json.RootElement.TryGetProperty("code",out var code)&&code.ValueKind==JsonValueKind.String?code.GetString():null;}
+        catch(JsonException){return null;}
+    }
+
     public async Task SignOut(string token, CancellationToken ct)
     {
         using var response = await Send(HttpMethod.Post, "logout?scope=local", null, token, ct);

@@ -61,7 +61,9 @@ if(args.Contains("--reservations-read")||args.Contains("--mapping-read")||args.C
 }
 var fake = new FakeSupabase();
 var catalog = new UnifiedTransport();
-if(args.Contains("--preview"))catalog.SeedMappingRates();
+var priceLabs = new FakePriceLabs();
+var priceLabsPms = new FakePriceLabsPms();
+if(args.Contains("--preview")){catalog.SeedMappingRates();catalog.SeedPricingRates();}
 await using var app = PortalApplication.Build(["--contentRoot", root, "--environment", "Development"], builder =>
 {
     builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
@@ -69,6 +71,7 @@ await using var app = PortalApplication.Build(["--contentRoot", root, "--environ
         ["Supabase:Url"] = "https://test.supabase.co",
         ["Supabase:PublicKey"] = "sb_publishable_local_test_only",
         ["Channex:Enabled"]="true",["Channex:Environment"]="production",["Channex:ApiKey"]="catalog-test-key",
+        ["PriceLabs:Enabled"]="true",["PriceLabs:ApiKey"]="pricelabs-fake-key",
         ["Stayline:DataDirectory"]=Path.GetFullPath(Path.Combine(root,".local","checks","runtime",Guid.NewGuid().ToString("N"))),
         ["Catalog:DataDirectory"]=Path.GetFullPath(Path.Combine(root,".local","checks","catalog",Guid.NewGuid().ToString("N")))
     });
@@ -77,13 +80,15 @@ await using var app = PortalApplication.Build(["--contentRoot", root, "--environ
     builder.Services.AddHttpClient<Stayline.ChannexClient>().ConfigurePrimaryHttpMessageHandler(()=>catalog);
     builder.Services.AddHttpClient<ChannexMappingWriter>().ConfigurePrimaryHttpMessageHandler(()=>catalog);
     builder.Services.AddHttpClient<ChannexContentClient>().ConfigurePrimaryHttpMessageHandler(()=>catalog);
+    builder.Services.AddHttpClient<PriceLabsClient>().ConfigurePrimaryHttpMessageHandler(()=>priceLabs);
+    builder.Services.AddHttpClient<PriceLabsPmsClient>().ConfigurePrimaryHttpMessageHandler(()=>priceLabsPms);
     Microsoft.Extensions.DependencyInjection.Extensions.ServiceCollectionDescriptorExtensions.RemoveAll<IHostedService>(builder.Services);
     builder.Services.AddHostedService<InitializeUnifiedDatabase>();
 });
 await app.StartAsync();
 if (args.Contains("--preview"))
 {
-    Console.WriteLine("LOCAL SIMULATED PREVIEW. Login: demo@example.com / valid-test-password. No production requests.");
+    Console.WriteLine("LOCAL SIMULATED PREVIEW. Login: test@example.com / valid-test-password. No production requests.");
     await app.WaitForShutdownAsync();
     return;
 }
@@ -121,6 +126,7 @@ Check(cookie.Contains("httponly", StringComparison.OrdinalIgnoreCase) && cookie.
 Check((await client.GetAsync("/api/auth/session")).IsSuccessStatusCode && fake.UserCalls >= 2, "Identity is revalidated with Supabase for protected requests");
 await ManagementChecks.Run(client, handler, fake, Check, FormToken, Post);
 await SignupChecks.Run(app.Services,client,fake,Check,FormToken,Post);
+await RecoveryChecks.Run(app.Services,client.BaseAddress!,fake,Check);
 await UnifiedChecks.Run(client,fake,catalog,app.Services,Check,FormToken,Post);
 await OwnersChecks.Run(client,fake,catalog,Check,FormToken,Post);
 await AssignmentsChecks.Run(client,fake,catalog,Check,FormToken,Post);
@@ -131,6 +137,8 @@ await ReservationsChecks.Run(app.Services,client,fake,catalog,Check,FormToken,Po
 await AnalyticsChecks.Run(app.Services,client,fake,catalog,Check);
 await OperationalLinksChecks.Run(app.Services,catalog,Check);
 await BuildingEditorChecks.Run(client,fake,catalog,Check,FormToken,Post);
+await PricingChecks.Run(app.Services,client,fake,catalog,priceLabs,Check,FormToken,Post);
+await PriceLabsPmsChecks.Run(app.Services,client,fake,catalog,priceLabsPms,Check,FormToken,Post);
 await CardActionsChecks.Run(client,fake,catalog,app.Services,Check,FormToken,Post);
 using var logout = await Post("/api/auth/logout", new { }, await FormToken());
 Check(logout.IsSuccessStatusCode && fake.Revoked, "Authenticated CSRF token permits logout and revokes remote session");
@@ -164,6 +172,6 @@ var role = Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes("{\"role\":
 Check(!SupabaseAuth.ValidConfiguration("https://test.supabase.co", "header." + role + ".signature"), "Legacy service_role keys are rejected");
 Check(!SupabaseAuth.ValidConfiguration("http://test.supabase.co", "sb_publishable_local_test_only"), "Supabase credentials cannot be sent over unencrypted HTTP");
 Check(fake.Paths.All(path => path.StartsWith("/auth/v1/") || path.StartsWith("/rest/v1/profiles") || path.StartsWith("/rest/v1/user_roles") || path.StartsWith("/rest/v1/urban_channex_expenses") || path.StartsWith("/rest/v1/expense_categories") || path.StartsWith("/rest/v1/urban_channex_assignments") || path.StartsWith("/rest/v1/urban_channex_owners") || path.StartsWith("/rest/v1/urban_channex_room_owners") || path == "/functions/v1/admin-delete-user"), "No Guesty or Channex API is requested");
-Console.WriteLine($"{count} checks passed; no real Supabase or Channex calls.");
+Console.WriteLine($"{count} checks passed; no real Supabase, Channex or PriceLabs calls.");
 await app.StopAsync();
 
