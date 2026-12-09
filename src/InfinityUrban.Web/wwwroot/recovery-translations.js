@@ -1,0 +1,18 @@
+export const recoveryEnglish={
+ 'Defina sua nova senha':'Set your new password','Nova senha':'New password','Confirme a nova senha':'Confirm your new password',
+ 'Salvar nova senha':'Save new password','Solicitar outro link':'Request another link','Enviando link…':'Sending link…','Salvando senha…':'Saving password…',
+ 'As senhas não coincidem.':'The passwords do not match.',
+ 'O endereço de retorno da recuperação não está configurado corretamente.':'The recovery redirect address is not configured correctly.',
+ 'Aguarde alguns minutos antes de solicitar outro link de recuperação.':'Wait a few minutes before requesting another recovery link.',
+ 'Não foi possível enviar o link de recuperação. Tente novamente mais tarde.':'The recovery link could not be sent. Try again later.',
+ 'O link de recuperação é inválido ou expirou. Solicite um novo link.':'The recovery link is invalid or expired. Request a new link.',
+ 'Escolha uma senha diferente da senha atual.':'Choose a password different from your current password.',
+ 'Solicite um novo link de recuperação para confirmar a alteração da senha.':'Request a new recovery link to confirm the password change.',
+ 'Não foi possível confirmar a alteração. Tente entrar com a nova senha antes de repetir.':'The change could not be confirmed. Try signing in with the new password before retrying.',
+ 'A recuperação expirou. Abra o link do email novamente ou solicite outro.':'Recovery expired. Open the email link again or request another one.',
+ 'Informe um email válido para recuperar a senha.':'Enter a valid email to recover your password.',
+ 'Se houver uma conta com esse email, você receberá um link para redefinir a senha. Confira também a pasta de spam.':'If an account exists for that email, you will receive a password reset link. Also check your spam folder.',
+ 'Informe uma senha com pelo menos 8 caracteres e confirme a mesma senha.':'Enter a password with at least 8 characters and confirm the same password.',
+ 'A alteração da senha já está em andamento.':'The password change is already in progress.',
+ 'Senha alterada com sucesso. Entre com sua nova senha.':'Password changed successfully. Sign in with your new password.',
+};

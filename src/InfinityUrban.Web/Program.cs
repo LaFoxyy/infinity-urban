@@ -48,6 +48,17 @@ public static class PortalApplication
         builder.Services.AddTransient<AnalyticsFeedObserver>();
         builder.Services.AddHttpClient<Stayline.ChannexClient>().AddHttpMessageHandler<AnalyticsFeedObserver>();
         builder.Services.AddScoped<AnalyticsService>();
+        builder.Services.AddScoped<PricingService>();
+        builder.Services.AddSingleton<PasswordRecoverySessions>();
+        builder.Services.AddSingleton<PriceLabsPmsConnection>();
+        builder.Services.AddSingleton<PriceLabsPmsInbox>();
+        builder.Services.AddScoped<PriceLabsPmsRegistration>();
+        builder.Services.AddScoped<PriceLabsPmsCallbacks>();
+        builder.Services.AddHttpClient<PriceLabsPmsClient>(client=>client.Timeout=TimeSpan.FromSeconds(45))
+            .RedactLoggedHeaders(["X-INTEGRATION-NAME","X-INTEGRATION-TOKEN"])
+            .ConfigurePrimaryHttpMessageHandler(()=>new SocketsHttpHandler{AllowAutoRedirect=false});
+        builder.Services.AddHttpClient<PriceLabsClient>(client=>client.Timeout=TimeSpan.FromSeconds(30))
+            .RedactLoggedHeaders(["X-API-Key"]).ConfigurePrimaryHttpMessageHandler(()=>new SocketsHttpHandler{AllowAutoRedirect=false});
         builder.Services.AddAntiforgery(options =>
         {
             options.HeaderName = "X-CSRF-Token";
@@ -97,6 +108,15 @@ public static class PortalApplication
         builder.Services.AddRateLimiter(options =>
         {
             options.RejectionStatusCode = 429;
+            options.AddPolicy("recovery-email",context=>RateLimitPartition.GetFixedWindowLimiter(
+                context.Connection.RemoteIpAddress?.ToString()??"unknown",_=>new FixedWindowRateLimiterOptions
+                {PermitLimit=5,Window=TimeSpan.FromMinutes(15),QueueLimit=0}));
+            options.AddPolicy("recovery-session",context=>RateLimitPartition.GetFixedWindowLimiter(
+                context.Connection.RemoteIpAddress?.ToString()??"unknown",_=>new FixedWindowRateLimiterOptions
+                {PermitLimit=20,Window=TimeSpan.FromMinutes(15),QueueLimit=0}));
+            options.AddPolicy("pricelabs-pms",context=>RateLimitPartition.GetFixedWindowLimiter(
+                context.Connection.RemoteIpAddress?.ToString()??"unknown",_=>new FixedWindowRateLimiterOptions
+                {PermitLimit=120,Window=TimeSpan.FromMinutes(1),QueueLimit=0}));
             options.AddPolicy("login", context => RateLimitPartition.GetFixedWindowLimiter(
                 context.Connection.RemoteIpAddress?.ToString() ?? "unknown", _ => new FixedWindowRateLimiterOptions
                 { PermitLimit = 6, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
@@ -149,7 +169,7 @@ public static class PortalApplication
         });
         app.Use(async (context, next) =>
         {
-            if (context.Request.Path.StartsWithSegments("/api") && context.Request.Path!="/api/channex/webhook" && context.Request.Method is "POST" or "PUT" or "DELETE" or "PATCH")
+            if (context.Request.Path.StartsWithSegments("/api") && context.Request.Path!="/api/channex/webhook" && !PriceLabsPmsCallbacks.IsCallback(context.Request.Path) && context.Request.Method is "POST" or "PUT" or "DELETE" or "PATCH")
             {
                 try { await context.RequestServices.GetRequiredService<IAntiforgery>().ValidateRequestAsync(context); }
                 catch (AntiforgeryValidationException) { context.Response.StatusCode = 400; await context.Response.WriteAsJsonAsync(new { error = "Sessão do formulário expirada. Atualize a página." }); return; }
@@ -212,10 +232,13 @@ public static class PortalApplication
         app.MapGet("/login", () => Results.File(Path.Combine(app.Environment.WebRootPath, "index.html"), "text/html"));
         app.MapGet("/", () => Results.File(Path.Combine(app.Environment.WebRootPath, "index.html"), "text/html"));
         app.MapManagement();
+        app.MapPasswordRecovery();
         app.MapOwners();
         app.MapExpenses();
         app.MapReservations();
         app.MapAnalytics();
+        app.MapPricing();
+        app.MapPriceLabsPms();
         app.MapChannelMapping();
         app.MapAssignments();
         app.MapUnifiedAccommodations();

@@ -15,6 +15,9 @@ sealed partial class FakeSupabase : HttpMessageHandler
     public string AccountStatus = "approved", CurrentRole = "master", TargetRole = "proprietario", TargetStatus = "approved";
     public List<string> Paths = [];
     public int SignupRequests;public string SignupMode="ok";public JsonElement SignupPayload;public bool SignupSessionRevoked;
+    public const string RecoveryToken="recovery-only-fake-token";
+    public int RecoveryEmails,RecoveryUpdates;public bool RecoveryExpired,RecoveryRevoked;public string RecoveryMode="ok";
+    public JsonElement RecoveryPayload,RecoveryUpdatePayload;public string? RecoveryRedirect;
     private readonly Dictionary<Guid, string> statuses = [];
     private readonly Dictionary<Guid, MemberRole> assignedRoles = [];
     private readonly HashSet<Guid> deleted = [];
@@ -69,6 +72,33 @@ sealed partial class FakeSupabase : HttpMessageHandler
             var path=request.RequestUri!.AbsolutePath;Paths.Add(path);
             if(Unavailable)return new(HttpStatusCode.ServiceUnavailable);
             var query=Query(request.RequestUri);
+            if(path=="/auth/v1/recover")
+            {
+                if(request.Headers.Authorization is not null)throw new Exception("Recovery email must not use another user's bearer");
+                RecoveryEmails++;RecoveryPayload=input.Clone();RecoveryRedirect=query.GetValueOrDefault("redirect_to");
+                return RecoveryMode switch{
+                    "unavailable"=>new(HttpStatusCode.ServiceUnavailable){Content=new StringContent("PRIVATE SMTP ERROR")},
+                    "limit"=>new(HttpStatusCode.TooManyRequests){Content=JsonContent.Create(new{code="over_email_send_rate_limit"})},
+                    "missing"=>new(HttpStatusCode.BadRequest){Content=JsonContent.Create(new{code="user_not_found"})},
+                    _=>Ok(new{})};
+            }
+            if(path=="/auth/v1/verify")
+                return input.GetProperty("type").GetString()=="recovery"&&input.GetProperty("token_hash").GetString()=="valid-recovery-hash"
+                    ?Ok(new{access_token=RecoveryToken,expires_in=3600,user=new{id=TargetId,email="ana@example.com"}}):new(HttpStatusCode.Forbidden);
+            if(request.Headers.Authorization?.Parameter==RecoveryToken)
+            {
+                if(RecoveryExpired||RecoveryRevoked)return new(HttpStatusCode.Unauthorized);
+                if(path=="/auth/v1/user"&&request.Method==HttpMethod.Get)return Ok(new{id=TargetId,email="ana@example.com"});
+                if(path=="/auth/v1/user"&&request.Method==HttpMethod.Put)
+                {
+                    RecoveryUpdates++;RecoveryUpdatePayload=input.Clone();
+                    if(RecoveryMode=="weak")return new(HttpStatusCode.UnprocessableEntity){Content=JsonContent.Create(new{code="weak_password"})};
+                    if(RecoveryMode=="same")return new(HttpStatusCode.UnprocessableEntity){Content=JsonContent.Create(new{code="same_password"})};
+                    return Ok(new{id=TargetId,email="ana@example.com"});
+                }
+                if(path=="/auth/v1/logout"){RecoveryRevoked=true;return new(HttpStatusCode.NoContent);}
+                throw new Exception("Recovery grant used an unexpected provider endpoint");
+            }
             if(path.EndsWith("/signup"))
             {
                 SignupRequests++;SignupPayload=input.Clone();
@@ -81,7 +111,7 @@ sealed partial class FakeSupabase : HttpMessageHandler
             if(path.EndsWith("/logout")&&request.Headers.Authorization?.Parameter=="new-signup-session"){SignupSessionRevoked=true;return new(HttpStatusCode.NoContent);}
             if(path.EndsWith("/token"))return input.GetProperty("password").GetString()=="valid-test-password"
                 ?Ok(new{access_token=AccessToken,expires_in=3600,user=new{id=CurrentId,email="demo@example.com"}}):new(HttpStatusCode.BadRequest);
-            if(request.Headers.Authorization?.Parameter!=AccessToken)throw new Exception("Every protected Supabase call must carry the end-user JWT.");
+            if(request.Headers.Authorization?.Parameter!=AccessToken){if(path=="/auth/v1/user")return new(HttpStatusCode.Unauthorized);throw new Exception("Every protected Supabase call must carry the end-user JWT.");}
             if(path.EndsWith("/user"))
             {
                 UserCalls++;
